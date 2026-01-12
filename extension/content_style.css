@@ -1,0 +1,6 @@
+/* Content script styles - injected into pages */
+#ai-assistant-overlay-host {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+}
