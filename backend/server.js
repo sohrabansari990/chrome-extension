@@ -37,7 +37,7 @@ app.post('/ask', async (req, res) => {
     console.log(`[${new Date().toISOString()}] Response generated successfully`);
     
     res.send(text);
-    console.log("here is the response from the ai:",text)
+    // console.log("here is the response from the ai:",text)
   } catch (error) {
     console.error('Error generating response:', error);
     res.status(500).send(`Error: ${error.message}`);

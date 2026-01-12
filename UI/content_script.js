@@ -8,6 +8,10 @@
   let overlay = null;
   let shadowRoot = null;
   let isVisible = false;
+  let isDragging = false;
+  let dragOffset = { x: 0, y: 0 };
+  let overlayPosition = { x: null, y: null };
+  let selectionUnlocked = false;
 
   // Create overlay container with Shadow DOM for style isolation
   function createOverlay() {
@@ -44,9 +48,21 @@
           display: flex;
           justify-content: space-between;
           align-items: center;
+          cursor: grab;
+          user-select: none;
         }
         
-        .close-btn {
+        .header:active { cursor: grabbing; }
+        
+        .header-title { flex: 1; }
+        
+        .header-buttons {
+          display: flex;
+          gap: 6px;
+          align-items: center;
+        }
+        
+        .header-btn {
           background: rgba(255,255,255,0.2);
           border: none;
           color: white;
@@ -54,11 +70,22 @@
           height: 24px;
           border-radius: 4px;
           cursor: pointer;
-          font-size: 16px;
+          font-size: 12px;
           line-height: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
         
-        .close-btn:hover { background: rgba(255,255,255,0.3); }
+        .header-btn:hover { background: rgba(255,255,255,0.3); }
+        
+        .header-btn.active { 
+          background: rgba(255,255,255,0.5);
+          color: #667eea;
+        }
+        
+        .unlock-btn { font-size: 14px; }
+        .close-btn { font-size: 16px; }
         
         .chat-area {
           flex: 1;
@@ -124,7 +151,7 @@
           font-size: 13px;
           cursor: pointer;
           font-weight: 500;
-          transition: opacity 0.2s;
+          transition: opacity 0.2s, background 0.2s;
         }
         
         button:hover { opacity: 0.9; }
@@ -147,22 +174,33 @@
           padding: 30px;
           font-size: 13px;
         }
+        
+        .selection-hint {
+          font-size: 11px;
+          color: #888;
+          margin-top: 6px;
+          text-align: center;
+        }
       </style>
       
       <div class="overlay-container">
         <div class="header">
-          <span>AI Question Assistant</span>
-          <button class="close-btn" title="Close">×</button>
+          <span class="header-title">AI Question Assistant</span>
+          <div class="header-buttons">
+            <button class="header-btn unlock-btn" title="Enable text selection & right-click">🔓</button>
+            <button class="header-btn close-btn" title="Close">×</button>
+          </div>
         </div>
         <div class="chat-area">
           <div class="empty-state">Paste a question and click Ask</div>
         </div>
         <div class="input-area">
-          <textarea placeholder="Paste your question here..."></textarea>
+          <textarea placeholder="Paste your question here... (Shift+Enter for newline)"></textarea>
           <div class="buttons">
             <button class="ask-btn">Ask</button>
             <button class="reset-btn">Reset</button>
           </div>
+          <div class="selection-hint">💡 Select text on page to auto-fill</div>
         </div>
       </div>
     `;
@@ -170,28 +208,93 @@
     document.body.appendChild(overlay);
     setupOverlayEvents();
     loadChatHistory();
+    
+    // Restore position if saved
+    if (overlayPosition.x !== null && overlayPosition.y !== null) {
+      const container = shadowRoot.querySelector('.overlay-container');
+      container.style.right = 'auto';
+      container.style.left = overlayPosition.x + 'px';
+      container.style.top = overlayPosition.y + 'px';
+    }
   }
 
   function setupOverlayEvents() {
     const container = shadowRoot.querySelector('.overlay-container');
+    const header = shadowRoot.querySelector('.header');
     const closeBtn = shadowRoot.querySelector('.close-btn');
+    const unlockBtn = shadowRoot.querySelector('.unlock-btn');
     const askBtn = shadowRoot.querySelector('.ask-btn');
     const resetBtn = shadowRoot.querySelector('.reset-btn');
     const textarea = shadowRoot.querySelector('textarea');
 
     // Prevent clicks inside overlay from propagating
     container.addEventListener('click', (e) => e.stopPropagation());
-    container.addEventListener('mousedown', (e) => e.stopPropagation());
+    container.addEventListener('mousedown', (e) => {
+      if (!header.contains(e.target) || e.target.closest('.header-btn')) {
+        e.stopPropagation();
+      }
+    });
+
+    // Dragging functionality
+    header.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.header-btn')) return;
+      
+      e.preventDefault();
+      e.stopPropagation();
+      isDragging = true;
+      
+      const rect = container.getBoundingClientRect();
+      dragOffset.x = e.clientX - rect.left;
+      dragOffset.y = e.clientY - rect.top;
+      
+      header.style.cursor = 'grabbing';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      
+      const container = shadowRoot.querySelector('.overlay-container');
+      const x = e.clientX - dragOffset.x;
+      const y = e.clientY - dragOffset.y;
+      
+      const maxX = window.innerWidth - container.offsetWidth;
+      const maxY = window.innerHeight - container.offsetHeight;
+      
+      const finalX = Math.max(0, Math.min(x, maxX));
+      const finalY = Math.max(0, Math.min(y, maxY));
+      
+      container.style.right = 'auto';
+      container.style.left = finalX + 'px';
+      container.style.top = finalY + 'px';
+      
+      overlayPosition.x = finalX;
+      overlayPosition.y = finalY;
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        const header = shadowRoot?.querySelector('.header');
+        if (header) header.style.cursor = 'grab';
+      }
+    });
 
     closeBtn.addEventListener('click', hideOverlay);
     
-    askBtn.addEventListener('click', () => {
-      const question = textarea.value.trim();
-      if (question) {
-        askQuestion(question);
-        textarea.value = '';
+    // Unlock selection button
+    unlockBtn.addEventListener('click', () => {
+      selectionUnlocked = !selectionUnlocked;
+      unlockBtn.classList.toggle('active', selectionUnlocked);
+      unlockBtn.title = selectionUnlocked ? 'Disable text selection unlock' : 'Enable text selection & right-click';
+      
+      if (selectionUnlocked) {
+        enableSelection();
+      } else {
+        disableSelection();
       }
     });
+    
+    askBtn.addEventListener('click', () => submitQuestion());
 
     resetBtn.addEventListener('click', resetChat);
 
@@ -199,10 +302,71 @@
     textarea.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        askBtn.click();
+        e.stopPropagation();
+        submitQuestion();
       }
     });
   }
+
+  function submitQuestion() {
+    const textarea = shadowRoot.querySelector('textarea');
+    const question = textarea.value.trim();
+    if (question) {
+      askQuestion(question);
+      textarea.value = '';
+    }
+  }
+
+  // Enable text selection and right-click on restrictive pages
+  function enableSelection() {
+    const style = document.createElement('style');
+    style.id = 'ai-assistant-unlock-style';
+    style.textContent = `
+      * {
+        -webkit-user-select: text !important;
+        -moz-user-select: text !important;
+        -ms-user-select: text !important;
+        user-select: text !important;
+      }
+    `;
+    document.head.appendChild(style);
+    
+    document.addEventListener('selectstart', allowEvent, true);
+    document.addEventListener('contextmenu', allowEvent, true);
+    document.addEventListener('copy', allowEvent, true);
+  }
+
+  function disableSelection() {
+    const style = document.getElementById('ai-assistant-unlock-style');
+    if (style) style.remove();
+    
+    document.removeEventListener('selectstart', allowEvent, true);
+    document.removeEventListener('contextmenu', allowEvent, true);
+    document.removeEventListener('copy', allowEvent, true);
+  }
+
+  function allowEvent(e) {
+    e.stopPropagation();
+  }
+
+  // Listen for text selection on the page
+  document.addEventListener('mouseup', (e) => {
+    if (overlay?.contains(e.target) || isDragging) return;
+    
+    const selectedText = window.getSelection().toString().trim();
+    if (selectedText && selectedText.length > 0 && isVisible && shadowRoot) {
+      const textarea = shadowRoot.querySelector('textarea');
+      if (textarea) {
+        if (textarea.value.trim()) {
+          textarea.value += '\n' + selectedText;
+        } else {
+          textarea.value = selectedText;
+        }
+        textarea.focus();
+        textarea.scrollTop = textarea.scrollHeight;
+      }
+    }
+  });
 
   async function askQuestion(question) {
     const askBtn = shadowRoot.querySelector('.ask-btn');
@@ -273,7 +437,13 @@
     if (!overlay) createOverlay();
     overlay.style.display = 'block';
     isVisible = true;
-    loadChatHistory(); // Refresh chat when shown
+    loadChatHistory();
+    
+    // Focus textarea
+    setTimeout(() => {
+      const textarea = shadowRoot?.querySelector('textarea');
+      if (textarea) textarea.focus();
+    }, 100);
     
     // Add click-outside listener
     setTimeout(() => {
@@ -298,7 +468,7 @@
   }
 
   function handleClickOutside(e) {
-    if (overlay && isVisible && !overlay.contains(e.target)) {
+    if (overlay && isVisible && !overlay.contains(e.target) && !isDragging) {
       hideOverlay();
     }
   }
