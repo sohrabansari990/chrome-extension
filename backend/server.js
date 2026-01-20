@@ -5,12 +5,14 @@ const config = require('./config');
 
 const app = express();
 
+// Allow requests from any origin (you can restrict this to your frontend domain later)
+app.use(cors());
+
 // Gemini API configuration (loaded from .env via config.js)
 const genAI = new GoogleGenerativeAI(config.apiKey);
 const model = genAI.getGenerativeModel({ model: config.model });
 
 // Middleware
-app.use(cors());
 app.use(express.json());
 
 // Health check endpoint
@@ -43,9 +45,14 @@ app.post('/ask', async (req, res) => {
   }
 });
 
-// Start server
-app.listen(config.port, () => {
-  console.log(`\n🚀 AI Assistant Backend running at http://localhost:${config.port}`);
-  console.log(`📡 API endpoint: POST http://localhost:${config.port}/ask`);
-  console.log(`💚 Health check: GET http://localhost:${config.port}/health\n`);
-});
+// Export for Vercel serverless
+module.exports = app;
+
+// Start server (only for local development)
+if (require.main === module) {
+  app.listen(config.port, () => {
+    console.log(`\n🚀 AI Assistant Backend running at http://localhost:${config.port}`);
+    console.log(`📡 API endpoint: POST http://localhost:${config.port}/ask`);
+    console.log(`💚 Health check: GET http://localhost:${config.port}/health\n`);
+  });
+}
