@@ -65,9 +65,17 @@ export function useChat() {
           question: question
         });
       } else {
-        // Development fallback
-        await new Promise(r => setTimeout(r, 1000));
-        response = { success: true, answer: 'This is a **test response** with `code` and:\n\n- List item 1\n- List item 2\n\n```javascript\nconsole.log("Hello!");\n```' };
+        // Development mode - call backend directly
+        const backendResponse = await fetch('http://localhost:3000/ask', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ question: question })
+        });
+        
+        const data = await backendResponse.json();
+        response = { success: true, answer: data.answer };
       }
 
       const aiMessage = { 

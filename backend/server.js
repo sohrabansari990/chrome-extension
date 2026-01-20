@@ -1,14 +1,13 @@
 const express = require('express');
 const cors = require('cors');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const config = require('./config');
 
 const app = express();
-const PORT = 3000;
 
-// Gemini API configuration
-const API_KEY = 'AIzaSyA-D9sVybsO-g8pSRKTNEgTDHaLknEzCgU';
-const genAI = new GoogleGenerativeAI(API_KEY);
-const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+// Gemini API configuration (loaded from .env via config.js)
+const genAI = new GoogleGenerativeAI(config.apiKey);
+const model = genAI.getGenerativeModel({ model: config.model });
 
 // Middleware
 app.use(cors());
@@ -36,7 +35,7 @@ app.post('/ask', async (req, res) => {
 
     console.log(`[${new Date().toISOString()}] Response generated successfully`);
     
-    res.send(text);
+    res.json({ answer: text });
     // console.log("here is the response from the ai:",text)
   } catch (error) {
     console.error('Error generating response:', error);
@@ -45,8 +44,8 @@ app.post('/ask', async (req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`\n🚀 AI Assistant Backend running at http://localhost:${PORT}`);
-  console.log(`📡 API endpoint: POST http://localhost:${PORT}/ask`);
-  console.log(`💚 Health check: GET http://localhost:${PORT}/health\n`);
+app.listen(config.port, () => {
+  console.log(`\n🚀 AI Assistant Backend running at http://localhost:${config.port}`);
+  console.log(`📡 API endpoint: POST http://localhost:${config.port}/ask`);
+  console.log(`💚 Health check: GET http://localhost:${config.port}/health\n`);
 });

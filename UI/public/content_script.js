@@ -16,6 +16,7 @@
   let selectionUnlocked = false;
   let messages = [];
   let isLoading = false;
+  let isDarkMode = false;
 
   const MIN_WIDTH = 320;
   const MIN_HEIGHT = 400;
@@ -40,14 +41,57 @@
     
     document.body.appendChild(overlay);
     setupEvents();
+    loadTheme();
     loadChatHistory();
   }
 
   function getStyles() {
     return `
-      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
       
       * { box-sizing: border-box; margin: 0; padding: 0; }
+      
+      .overlay-container {
+        --bg-primary: #ffffff;
+        --bg-secondary: #f8fafc;
+        --bg-tertiary: #f1f5f9;
+        --text-primary: #1e293b;
+        --text-secondary: #475569;
+        --text-muted: #94a3b8;
+        --border-subtle: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a855f7 100%);
+        --accent-solid: #7c3aed;
+        --message-bg: #ffffff;
+        --input-bg: #ffffff;
+        --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+        --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.15);
+        --success: #10b981;
+        --code-bg: #1e293b;
+        --code-text: #e2e8f0;
+      }
+      
+      .overlay-container.dark {
+        --bg-primary: #0f172a;
+        --bg-secondary: #1e293b;
+        --bg-tertiary: #334155;
+        --text-primary: #f1f5f9;
+        --text-secondary: #cbd5e1;
+        --text-muted: #64748b;
+        --border-subtle: #334155;
+        --border-strong: #475569;
+        --accent-gradient: linear-gradient(135deg, #818cf8 0%, #a78bfa 50%, #c084fc 100%);
+        --accent-solid: #a78bfa;
+        --message-bg: #1e293b;
+        --input-bg: #1e293b;
+        --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+        --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.5);
+        --success: #34d399;
+        --code-bg: #0f172a;
+        --code-text: #e2e8f0;
+      }
       
       .overlay-container {
         position: fixed;
@@ -55,18 +99,19 @@
         right: 20px;
         width: ${overlaySize.width}px;
         height: ${overlaySize.height}px;
-        background: #ffffff;
-        border-radius: 16px;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        background: var(--bg-primary);
+        border-radius: 20px;
+        box-shadow: var(--shadow-lg);
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         display: flex;
         flex-direction: column;
         overflow: hidden;
+        border: 1px solid var(--border-subtle);
       }
       
       .header {
         padding: 14px 16px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--accent-gradient);
         color: white;
         font-weight: 600;
         font-size: 14px;
@@ -82,11 +127,29 @@
       .header-left {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
+      }
+      
+      .header-icon {
+        width: 28px;
+        height: 28px;
+        background: rgba(255,255,255,0.2);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+      }
+      
+      .header-title {
+        font-weight: 600;
+        font-size: 14px;
+        letter-spacing: 0.3px;
       }
       
       .grip-icon {
         opacity: 0.6;
+        font-size: 12px;
       }
       
       .header-buttons {
@@ -98,30 +161,36 @@
         background: rgba(255,255,255,0.15);
         border: none;
         color: white;
-        width: 28px;
-        height: 28px;
-        border-radius: 6px;
+        width: 30px;
+        height: 30px;
+        border-radius: 10px;
         cursor: pointer;
         font-size: 14px;
         display: flex;
         align-items: center;
         justify-content: center;
-        transition: background 0.2s;
+        transition: all 0.2s ease;
       }
       
-      .header-btn:hover { background: rgba(255,255,255,0.25); }
-      .header-btn.active { background: rgba(255,255,255,0.4); }
+      .header-btn:hover { 
+        background: rgba(255,255,255,0.25); 
+        transform: scale(1.05);
+      }
+      .header-btn.active { background: rgba(255,255,255,0.35); }
       
       .chat-area {
         flex: 1;
         overflow-y: auto;
         padding: 16px;
-        background: #f8fafc;
+        background: var(--bg-secondary);
       }
       
       .chat-area::-webkit-scrollbar { width: 6px; }
       .chat-area::-webkit-scrollbar-track { background: transparent; }
-      .chat-area::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+      .chat-area::-webkit-scrollbar-thumb { 
+        background: var(--border-strong); 
+        border-radius: 3px; 
+      }
       
       .empty-state {
         display: flex;
@@ -129,18 +198,29 @@
         align-items: center;
         justify-content: center;
         height: 100%;
-        color: #94a3b8;
+        color: var(--text-muted);
         text-align: center;
       }
       
       .empty-icon {
-        font-size: 48px;
-        margin-bottom: 12px;
-        opacity: 0.5;
+        font-size: 56px;
+        margin-bottom: 16px;
+        opacity: 0.4;
+      }
+      
+      .empty-text {
+        font-size: 14px;
+        font-weight: 500;
+      }
+      
+      .empty-hint {
+        font-size: 12px;
+        margin-top: 6px;
+        opacity: 0.7;
       }
       
       .message {
-        margin-bottom: 12px;
+        margin-bottom: 16px;
         max-width: 85%;
         position: relative;
       }
@@ -150,65 +230,74 @@
       }
       
       .message-content {
-        padding: 12px 16px;
-        border-radius: 16px;
+        padding: 14px 18px;
+        border-radius: 20px;
         font-size: 13px;
-        line-height: 1.6;
+        line-height: 1.7;
         word-wrap: break-word;
+        box-shadow: var(--shadow-sm);
       }
       
       .message.user .message-content {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--accent-gradient);
         color: white;
-        border-bottom-right-radius: 4px;
+        border-bottom-right-radius: 6px;
       }
       
       .message.ai .message-content {
-        background: white;
-        color: #1e293b;
-        border: 1px solid #e2e8f0;
-        border-bottom-left-radius: 4px;
+        background: var(--message-bg);
+        color: var(--text-primary);
+        border: 1px solid var(--border-subtle);
+        border-bottom-left-radius: 6px;
       }
       
       .copy-btn {
         position: absolute;
-        bottom: -8px;
-        right: -8px;
-        background: white;
-        border: 1px solid #e2e8f0;
-        width: 26px;
-        height: 26px;
+        bottom: -10px;
+        right: -10px;
+        background: var(--bg-primary);
+        border: 2px solid var(--border-subtle);
+        width: 32px;
+        height: 32px;
         border-radius: 50%;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 12px;
-        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        transition: all 0.2s;
+        font-size: 13px;
+        box-shadow: var(--shadow-md);
+        transition: all 0.2s ease;
       }
       
-      .copy-btn:hover { background: #f1f5f9; transform: scale(1.1); }
-      .copy-btn.copied { background: #10b981; color: white; border-color: #10b981; }
+      .copy-btn:hover { 
+        transform: scale(1.15); 
+        border-color: var(--accent-solid);
+      }
+      .copy-btn.copied { 
+        background: var(--success); 
+        color: white; 
+        border-color: var(--success); 
+      }
       
       .loader-container {
         display: flex;
         justify-content: flex-start;
-        margin-bottom: 12px;
+        margin-bottom: 16px;
       }
       
       .loader-bubble {
-        background: white;
-        border: 1px solid #e2e8f0;
-        padding: 16px 20px;
-        border-radius: 16px;
-        border-bottom-left-radius: 4px;
+        background: var(--message-bg);
+        border: 1px solid var(--border-subtle);
+        padding: 18px 24px;
+        border-radius: 20px;
+        border-bottom-left-radius: 6px;
+        box-shadow: var(--shadow-sm);
       }
       
       .loader {
         width: 50px;
         aspect-ratio: 2;
-        --_g: no-repeat radial-gradient(circle closest-side, #667eea 90%, transparent);
+        --_g: no-repeat radial-gradient(circle closest-side, var(--accent-solid) 90%, transparent);
         background: var(--_g) 0% 50%, var(--_g) 50% 50%, var(--_g) 100% 50%;
         background-size: calc(100%/3) 50%;
         animation: loader-anim 1s infinite linear;
@@ -221,50 +310,51 @@
         80% { background-position: 0% 50%, 50% 50%, 100% 100%; }
       }
       
-      /* Markdown styles */
-      .markdown-content p { margin-bottom: 8px; }
+      .markdown-content p { margin-bottom: 10px; }
       .markdown-content p:last-child { margin-bottom: 0; }
       .markdown-content code {
-        background: #1e293b;
-        color: #e2e8f0;
-        padding: 2px 6px;
-        border-radius: 4px;
+        background: var(--code-bg);
+        color: var(--code-text);
+        padding: 3px 8px;
+        border-radius: 6px;
         font-size: 12px;
-        font-family: 'Consolas', monospace;
+        font-family: Consolas, monospace;
       }
       .markdown-content pre {
-        background: #1e293b;
-        color: #e2e8f0;
-        padding: 12px;
-        border-radius: 8px;
+        background: var(--code-bg);
+        color: var(--code-text);
+        padding: 14px;
+        border-radius: 12px;
         overflow-x: auto;
-        margin: 8px 0;
+        margin: 10px 0;
       }
       .markdown-content pre code {
         background: none;
         padding: 0;
       }
       .markdown-content ul, .markdown-content ol {
-        margin: 8px 0;
-        padding-left: 20px;
+        margin: 10px 0;
+        padding-left: 22px;
       }
-      .markdown-content li { margin-bottom: 4px; }
+      .markdown-content li { margin-bottom: 6px; }
       .markdown-content strong { font-weight: 600; }
       .markdown-content h1, .markdown-content h2, .markdown-content h3 {
-        font-weight: 600;
-        margin: 12px 0 8px;
+        font-weight: 700;
+        margin: 14px 0 10px;
+        color: var(--text-primary);
       }
       .markdown-content blockquote {
-        border-left: 3px solid #667eea;
-        padding-left: 12px;
-        margin: 8px 0;
-        color: #64748b;
+        border-left: 4px solid var(--accent-solid);
+        padding-left: 14px;
+        margin: 10px 0;
+        color: var(--text-secondary);
+        font-style: italic;
       }
       
       .input-area {
-        padding: 12px 16px 16px;
-        background: white;
-        border-top: 1px solid #e2e8f0;
+        padding: 16px;
+        background: var(--bg-primary);
+        border-top: 1px solid var(--border-subtle);
       }
       
       .input-wrapper {
@@ -275,85 +365,98 @@
         width: 100%;
         min-height: 60px;
         max-height: 120px;
-        padding: 12px 90px 12px 14px;
-        border: 2px solid #e2e8f0;
-        border-radius: 12px;
+        padding: 14px 100px 14px 16px;
+        border: 2px solid var(--border-subtle);
+        border-radius: 16px;
         resize: none;
         font-size: 13px;
         font-family: inherit;
         outline: none;
-        transition: border-color 0.2s;
+        transition: all 0.2s ease;
+        background: var(--input-bg);
+        color: var(--text-primary);
+        box-shadow: var(--shadow-sm);
       }
       
-      textarea:focus { border-color: #667eea; }
-      textarea::placeholder { color: #94a3b8; }
+      textarea:focus { 
+        border-color: var(--accent-solid);
+        box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+      }
+      textarea::placeholder { color: var(--text-muted); }
       
       .input-buttons {
         position: absolute;
-        right: 8px;
-        bottom: 8px;
+        right: 10px;
+        bottom: 10px;
         display: flex;
-        gap: 4px;
+        gap: 6px;
       }
       
       .input-btn {
-        width: 36px;
-        height: 36px;
+        width: 38px;
+        height: 38px;
         border: none;
-        border-radius: 8px;
+        border-radius: 12px;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
         font-size: 16px;
-        transition: all 0.2s;
+        transition: all 0.2s ease;
       }
       
       .send-btn {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--accent-gradient);
         color: white;
+        box-shadow: var(--shadow-sm);
       }
-      .send-btn:hover { opacity: 0.9; transform: scale(1.05); }
+      .send-btn:hover { transform: scale(1.08); }
       .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
       
       .reset-btn {
-        background: #fee2e2;
-        color: #dc2626;
+        background: var(--bg-tertiary);
+        color: var(--text-muted);
       }
-      .reset-btn:hover { background: #fecaca; }
+      .reset-btn:hover { 
+        background: var(--border-subtle);
+        color: var(--text-secondary);
+      }
       
       .hint {
         text-align: center;
         font-size: 11px;
-        color: #94a3b8;
-        margin-top: 8px;
+        color: var(--text-muted);
+        margin-top: 10px;
       }
       
       .resize-handle {
         position: absolute;
-        width: 20px;
-        height: 20px;
+        width: 24px;
+        height: 24px;
         bottom: 0;
         right: 0;
         cursor: se-resize;
-        background: linear-gradient(135deg, transparent 50%, #cbd5e1 50%);
-        border-radius: 0 0 16px 0;
+        background: linear-gradient(135deg, transparent 50%, var(--border-strong) 50%);
+        border-radius: 0 0 20px 0;
+        opacity: 0.6;
+        transition: opacity 0.2s;
       }
       
       .resize-handle:hover {
-        background: linear-gradient(135deg, transparent 50%, #94a3b8 50%);
+        opacity: 1;
       }
     `;
   }
-
   function getHTML() {
     return `
       <div class="header">
         <div class="header-left">
           <span class="grip-icon">⋮⋮</span>
-          <span>AI Question Assistant</span>
+          <div class="header-icon">✨</div>
+          <span class="header-title">AI Assistant</span>
         </div>
         <div class="header-buttons">
+          <button class="header-btn theme-btn" title="Toggle theme">🌙</button>
           <button class="header-btn unlock-btn" title="Enable text selection">🔓</button>
           <button class="header-btn close-btn" title="Close">✕</button>
         </div>
@@ -361,12 +464,13 @@
       <div class="chat-area">
         <div class="empty-state">
           <div class="empty-icon">💬</div>
-          <div>Paste a question and click send</div>
+          <div class="empty-text">Ask me anything</div>
+          <div class="empty-hint">Paste a question to get started</div>
         </div>
       </div>
       <div class="input-area">
         <div class="input-wrapper">
-          <textarea placeholder="Type your question... (Shift+Enter for newline)"></textarea>
+          <textarea placeholder="Ask me anything... (Shift+Enter for newline)"></textarea>
           <div class="input-buttons">
             <button class="input-btn reset-btn" title="Reset chat">🗑️</button>
             <button class="input-btn send-btn" title="Send">➤</button>
@@ -438,6 +542,10 @@
     });
 
     closeBtn.addEventListener('click', hideOverlay);
+
+    // Theme toggle
+    const themeBtn = shadowRoot.querySelector('.theme-btn');
+    themeBtn.addEventListener('click', toggleTheme);
     
     unlockBtn.addEventListener('click', () => {
       selectionUnlocked = !selectionUnlocked;
@@ -456,6 +564,36 @@
         submitQuestion();
       }
     });
+  }
+
+  // Theme functions
+  async function loadTheme() {
+    try {
+      const { isDark = false } = await chrome.storage.local.get('isDark');
+      isDarkMode = isDark;
+      applyTheme();
+    } catch (e) {
+      console.error('Error loading theme:', e);
+    }
+  }
+
+  function toggleTheme() {
+    isDarkMode = !isDarkMode;
+    applyTheme();
+    chrome.storage.local.set({ isDark: isDarkMode });
+  }
+
+  function applyTheme() {
+    const container = shadowRoot.querySelector('.overlay-container');
+    const themeBtn = shadowRoot.querySelector('.theme-btn');
+    
+    if (isDarkMode) {
+      container.classList.add('dark');
+      themeBtn.textContent = '☀️';
+    } else {
+      container.classList.remove('dark');
+      themeBtn.textContent = '🌙';
+    }
   }
 
   function submitQuestion() {
@@ -532,18 +670,19 @@
       chatArea.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">💬</div>
-          <div>Paste a question and click send</div>
+          <div class="empty-text">Ask me anything</div>
+          <div class="empty-hint">Paste a question to get started</div>
         </div>
       `;
       return;
     }
 
-    let html = messages.map(msg => `
+    let html = messages.map((msg, index) => `
       <div class="message ${msg.role}">
         <div class="message-content ${msg.role === 'ai' ? 'markdown-content' : ''}">${
           msg.role === 'ai' ? formatMarkdown(msg.text) : escapeHtml(msg.text)
         }</div>
-        ${msg.role === 'ai' ? '<button class="copy-btn" data-text="' + escapeAttr(msg.text) + '">📋</button>' : ''}
+        ${msg.role === 'ai' ? `<button class="copy-btn" data-index="${index}">📋</button>` : ''}
       </div>
     `).join('');
     
@@ -563,7 +702,19 @@
     // Add copy handlers
     chatArea.querySelectorAll('.copy-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(btn.dataset.text);
+        const index = parseInt(btn.dataset.index);
+        const text = messages[index]?.text || '';
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch (e) {
+          // Fallback for older browsers
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand('copy');
+          document.body.removeChild(textarea);
+        }
         btn.textContent = '✓';
         btn.classList.add('copied');
         setTimeout(() => {
@@ -679,6 +830,10 @@
     if (changes.messages && shadowRoot) {
       messages = changes.messages.newValue || [];
       renderMessages();
+    }
+    if (changes.isDark && shadowRoot) {
+      isDarkMode = changes.isDark.newValue || false;
+      applyTheme();
     }
   });
 })();
