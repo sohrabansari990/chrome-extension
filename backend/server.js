@@ -15,6 +15,10 @@ const model = genAI.getGenerativeModel({ model: config.model });
 // Middleware
 app.use(express.json());
 
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', message: 'the sever is working' });
+});
+
 // Health check endpoint
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', message: 'AI Assistant Backend is running' });
