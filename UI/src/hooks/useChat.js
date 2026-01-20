@@ -66,7 +66,7 @@ export function useChat() {
         });
       } else {
         // Development mode - call backend directly
-        const backendResponse = await fetch('http://localhost:3000/ask', {
+        const backendResponse = await fetch('https://chrome-extension-lemon.vercel.app/ask', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

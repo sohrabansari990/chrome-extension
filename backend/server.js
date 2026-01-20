@@ -30,7 +30,7 @@ app.post('/ask', async (req, res) => {
     const { question } = req.body;
     
     if (!question || typeof question !== 'string') {
-      return res.status(400).send('Question is required');
+      return res.status(400).json({ error: 'Question is required' });
     }
 
     console.log(`[${new Date().toISOString()}] Question received: ${question.substring(0, 100)}...`);
@@ -45,7 +45,7 @@ app.post('/ask', async (req, res) => {
     // console.log("here is the response from the ai:",text)
   } catch (error) {
     console.error('Error generating response:', error);
-    res.status(500).send(`Error: ${error.message}`);
+    res.status(500).json({ error: error.message });
   }
 });
 
