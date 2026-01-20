@@ -1,6 +1,6 @@
 // Background service worker - handles shortcuts and AI requests
 
-const API_ENDPOINT = 'http://localhost:3000/ask';
+const API_ENDPOINT = 'https://chrome-extension-lemon.vercel.app/ask';
 
 // Handle keyboard shortcut
 chrome.commands.onCommand.addListener(async (command) => {
@@ -41,7 +41,8 @@ async function handleAIRequest(question) {
       throw new Error(`API error: ${response.status}`);
     }
     
-    return await response.text();
+    const data = await response.json();
+    return data.answer;
   } catch (error) {
     console.error('AI request failed:', error);
     throw error;
